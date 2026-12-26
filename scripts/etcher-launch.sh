@@ -9,7 +9,8 @@ export OWD=${OWD:-$HOME}
 mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
 # Etcher was called balenaEtcher before 2.1.12, and names its settings folder after itself.
 if [ -d "$XDG_CONFIG_HOME/balenaEtcher" ] && [ ! -e "$XDG_CONFIG_HOME/Etcher" ]; then
-  mv -- "$XDG_CONFIG_HOME/balenaEtcher" "$XDG_CONFIG_HOME/Etcher"
+  # Another Etcher that starts now can be faster.
+  mv -- "$XDG_CONFIG_HOME/balenaEtcher" "$XDG_CONFIG_HOME/Etcher" || [ -d "$XDG_CONFIG_HOME/Etcher" ]
 fi
 mkdir -p "$XDG_CONFIG_HOME/Etcher" "$XDG_CONFIG_HOME/gtk-3.0"
 writer_directory=$(mktemp -d "$XDG_CACHE_HOME/etcher-writer.XXXXXX")

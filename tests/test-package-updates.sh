@@ -346,7 +346,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const fragment = fs.readFileSync(0, 'utf8');
 const handlers = {};
-let metadata;
+let metadata, found;
 const t = {};
 const context = {
   y: { spawnChildAndConnect: async () => ({
@@ -359,11 +359,13 @@ const context = {
       }
     },
   }) },
-  t, h: { isFlashing: () => false }, p: { setDrives: () => {} },
+  t, h: { isFlashing: () => false }, p: { setDrives: drives => { found = drives; } },
   o: { values: Object.values }, Error, JSON, Promise,
 };
 (async () => {
   await vm.runInNewContext(fragment, context);
+  handlers.drives(JSON.stringify({ first: { device: '/dev/sdz' } }));
+  assert.deepEqual([...found], [{ device: '/dev/sdz' }]);
   for (const path of ['image with spaces.img.gz', 'imagen-ñ-😀.img']) {
     metadata = { path, extension: path.endsWith('gz') ? 'gz' : 'img', size: 1024 };
     assert.deepEqual(await t.requestMetadata({ selected: path, SourceType: 'File' }), metadata);
@@ -381,8 +383,18 @@ assert renamed != contents and len(renamed) == len(contents)
 archive.write_bytes(upstream.replace(contents, renamed))
 subprocess.run(['python3', '-c', code], check=True)
 assert b'.setDrives(i.values(' in archive.read_bytes() and b'/app/bin/pkexec' in archive.read_bytes()
+# The name of a module must not be the name of something in the new code.
+for module in 'hpo':
+    hidden = re.sub(rb'(?<![\w.$/-])%s(?=\.(isFlashing|setDrives|values)\b)' % module.encode(), b'd', contents)
+    assert hidden != contents and len(hidden) == len(contents)
+    archive.write_bytes(upstream.replace(contents, hidden))
+    subprocess.run(['python3', '-c', code], check=True)
+    patched = archive.read_bytes()
+    start = patched.index(b'(0,y.spawnChildAndConnect)')
+    fragment = patched[start:patched.index(b';let C=!1', start)].decode()
+    subprocess.run(['node', '-e', node_test.replace(f' {module}: ' + '{', ' d: {')], input=fragment, text=True, check=True)
 # A changed argument, and a marker that is not the one that the code looks for.
-for old, new in ((b'--disable-internal-agent', b'--changed-internal-agent'), (b'.includes(o)', b'.includes(i)')):
+for old, new in ((b'--disable-internal-agent', b'--changed-internal-agent'), (b'"-c"', b'"-x"'), (b'.includes(o)', b'.includes(i)')):
     changed = upstream.replace(old, new)
     assert changed != upstream
     archive.write_bytes(changed)
@@ -394,10 +406,12 @@ archive.write_bytes(changed)
 result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)
 assert result.returncode != 0 and 'Etcher image metadata contract changed' in result.stderr
 assert archive.read_bytes() == changed
-changed = upstream.replace(b'setAsDefaultProtocolClient', b'changedProtocolClient')
-archive.write_bytes(changed)
-result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)
-assert result.returncode != 0 and 'Etcher protocol registration changed' in result.stderr
-assert archive.read_bytes() == changed
+for old, new in ((b'setAsDefaultProtocolClient', b'changedProtocolClient'), (b'.app.setAs', b'a.app.setAs')):
+    changed = upstream.replace(old, new)
+    assert changed != upstream
+    archive.write_bytes(changed)
+    result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)
+    assert result.returncode != 0 and 'Etcher protocol registration changed' in result.stderr
+    assert archive.read_bytes() == changed
 PY
 echo 'ok - release updates are pinned, atomic, idempotent and reject malformed releases, downgrades and API failures'
