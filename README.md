@@ -8,6 +8,7 @@ The repository for apps published by [astrovm](https://github.com/astrovm), serv
 
 - [Adventure Mods](https://flatpak.4st.li/apps/io.github.astrovm.AdventureMods/install/)
 - [PkgDeck](https://flatpak.4st.li/apps/io.github.astrovm.PkgDeck/install/)
+- [YTMusicFS](https://flatpak.4st.li/apps/io.github.astrovm.YTMusicFS/install/)
 
 This repo also builds unofficial **balenaEtcher 2.1.7** (x86_64) and
 **Ventoy 1.1.17** (x86_64 and aarch64), **QtScrcpy 4.2.1** and **UAD-ng 1.2.0**

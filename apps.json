@@ -29,6 +29,20 @@
       "third_party": false
     },
     {
+      "repository": "astrovm/ytmusicfs",
+      "id": "io.github.astrovm.YTMusicFS",
+      "name": "YTMusicFS",
+      "summary": "Your YouTube Music library as a folder.",
+      "bundle_prefix": "YTMusicFS",
+      "branch": "master",
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "runtime_repository": "https://dl.flathub.org/repo/flathub.flatpakrepo",
+      "third_party": false
+    },
+    {
       "repository": "balena-io/etcher",
       "id": "io.github.astrovm.Etcher",
       "name": "balenaEtcher",
