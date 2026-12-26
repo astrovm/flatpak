@@ -39,7 +39,7 @@ fixtures()
   local package repository asset
   for package in etcher ventoy qtscrcpy uadng adb; do
     case "$package" in
-      etcher) repository=balena-io/etcher; asset=balenaEtcher-linux-x64-99.0.1.zip ;;
+      etcher) repository=balena-io/etcher; asset=Etcher-linux-x64-99.0.1.zip ;;
       ventoy) repository=ventoy/Ventoy; asset=ventoy-99.0.1-linux.tar.gz ;;
       qtscrcpy) repository=barry-ran/QtScrcpy; asset=QtScrcpy-ubuntu-x64-v99.0.1.AppImage ;;
       uadng) repository=Universal-Debloater-Alliance/universal-android-debloater-next-generation; asset=uad-ng-noselfupdate-linux.tar.gz ;;
@@ -152,6 +152,7 @@ for mutation in \
   jq "$mutation" "$work/ventoy.json" > "$work/bad.json"
   mv "$work/bad.json" "$work/ventoy.json"
   expect_failure bash "$updater" "$source_root" latest "$work/output"
+  grep -Fq 'The latest ventoy/Ventoy release does not have what ventoy needs.' "$work/error"
   assert_unchanged
 done
 reset_source
@@ -165,6 +166,11 @@ grep -q 'Refusing to downgrade' "$work/error"
 assert_unchanged
 expect_failure assert_package_version etcher wrong 1.0.0
 expect_failure assert_package_version etcher 1.0.0 wrong
+expect_failure assert_package_version adb 5 5.2
+expect_failure assert_package_version adb 5.2 5.2.0.1
+expect_failure assert_package_version adb 5.2 5.1.9
+assert_package_version adb 5.0.1 5.2
+assert_package_version adb 5.2 5.2.1
 printf '{}\n' > "$work/missing-version.json"
 expect_failure verify_package_versions "$work/previous.json" "$work/missing-version.json"
 expect_failure verify_package_versions "$work/missing-version.json" "$work/previous.json"
@@ -225,6 +231,17 @@ for package in qtscrcpy uadng; do
   jq -e '.adb.version == "99.0.1"' "$source_root/packages/releases.json" >/dev/null
   jq -e '[.modules[].sources[] | select(.url? | strings | contains("Genymobile/scrcpy"))][0].url | contains("/v99.0.1/")' "$source_root/packages/$package/"*.json >/dev/null
 done
+# scrcpy leaves out the third number when it is zero.
+reset_source
+fixtures
+sed -i 's/99\.0\.1/99.1/g' "$work/adb.json"
+bash "$updater" "$source_root" latest "$work/output" "$work/dependency-previous.json"
+sed -n 's/^matrix=//p' "$work/output" | jq -e '.include | map(.package) == ["qtscrcpy", "uadng"]' >/dev/null
+jq -e '.adb.version == "99.1"' "$source_root/packages/releases.json" >/dev/null
+cp "$source_root/packages/releases.json" "$work/two-numbers.json"
+rm "$work/output"
+bash "$updater" "$source_root" latest "$work/output" "$work/two-numbers.json"
+grep -Fxq changed=false "$work/output"
 jq '.adb.version = "0.0.1"' "$work/dependency-previous.json" > "$work/adb-downgrade.json"
 expect_failure verify_package_versions "$work/adb-downgrade.json" "$work/dependency-previous.json"
 # Malformed saved publications and removed entries stop publication.
@@ -292,6 +309,7 @@ python3 - "$root" "$work" <<'PY'
 import json
 import hashlib
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import struct
@@ -356,11 +374,21 @@ const context = {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 '''
 subprocess.run(['node', '-e', node_test], input=fragment, text=True, check=True)
-changed = upstream.replace(b'--disable-internal-agent', b'--changed-internal-agent')
-archive.write_bytes(changed)
-result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)
-assert result.returncode != 0 and 'Etcher elevation contract changed' in result.stderr
-assert archive.read_bytes() == changed
+# Another release has other names for the same code: here `i` and `o` swapped, as in 2.1.12.
+swapped = {b'i': b'o', b'o': b'i'}
+renamed = re.sub(rb'(?<![\w.$/])[io](?![\w$])', lambda name: swapped[name[0]], contents)
+assert renamed != contents and len(renamed) == len(contents)
+archive.write_bytes(upstream.replace(contents, renamed))
+subprocess.run(['python3', '-c', code], check=True)
+assert b'.setDrives(i.values(' in archive.read_bytes() and b'/app/bin/pkexec' in archive.read_bytes()
+# A changed argument, and a marker that is not the one that the code looks for.
+for old, new in ((b'--disable-internal-agent', b'--changed-internal-agent'), (b'.includes(o)', b'.includes(i)')):
+    changed = upstream.replace(old, new)
+    assert changed != upstream
+    archive.write_bytes(changed)
+    result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)
+    assert result.returncode != 0 and 'Etcher elevation contract changed' in result.stderr
+    assert archive.read_bytes() == changed
 changed = upstream.replace(b't.requestMetadata=async', b't.requestMetadata=changed')
 archive.write_bytes(changed)
 result = subprocess.run(['python3', '-c', code], capture_output=True, text=True)

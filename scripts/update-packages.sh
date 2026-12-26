@@ -36,9 +36,9 @@ for entry in "${entries[@]}"; do
   if [ "$mode" = latest ]; then
     gh api "repos/$upstream/releases/latest" > "$work/release.json"
     # Require exactly one matching asset with a GitHub-provided SHA-256 digest.
-    jq -e --arg upstream "$upstream" --arg prefix "$asset_prefix" --arg suffix "$asset_suffix" --arg asset_version "$asset_version" -f /dev/stdin "$work/release.json" > "$work/resolved.json" <<'JQ'
+    if ! jq -e --arg upstream "$upstream" --arg prefix "$asset_prefix" --arg suffix "$asset_suffix" --arg asset_version "$asset_version" -f /dev/stdin "$work/release.json" > "$work/resolved.json" <<'JQ'
 select(.draft == false and .prerelease == false)
-| select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+| select(.tag_name | test("^v[0-9]+\\.[0-9]+(\\.[0-9]+)?$"))
 | . as $release
 | ($release.tag_name | ltrimstr("v")) as $version
 | ($prefix + (if $asset_version == "false" then "" else $version end) + $suffix) as $name
@@ -49,8 +49,12 @@ select(.draft == false and .prerelease == false)
 | select(.browser_download_url == ("https://github.com/" + $upstream + "/releases/download/" + $release.tag_name + "/" + $name))
 | {version: $version, url: .browser_download_url, sha256: (.digest | ltrimstr("sha256:")), date: ($release.published_at | strptime("%Y-%m-%dT%H:%M:%SZ") | strftime("%Y-%m-%d"))}
 JQ
+    then
+      echo "The latest $upstream release does not have what $package needs. Look for renamed files at https://github.com/$upstream/releases/latest" >&2
+      exit 1
+    fi
     version=$(jq -r .version "$work/resolved.json")
-    old_version=$(jq -r --arg prefix "$source_prefix" '.modules[].sources[] | select(.url? | strings | startswith($prefix)) | .url | capture("/v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)/").version' "$manifest")
+    old_version=$(jq -r --arg prefix "$source_prefix" '.modules[].sources[] | select(.url? | strings | startswith($prefix)) | .url | capture("/v(?<version>[0-9]+\\.[0-9]+(\\.[0-9]+)?)/").version' "$manifest")
     if [ -f "$previous" ] && jq -e --arg package "$package" 'has($package)' "$previous" >/dev/null; then
       old_version=$(jq -er --arg package "$package" '.[$package].version' "$previous")
     fi
@@ -66,7 +70,7 @@ JQ
       sed -i -E "s/<release version=\"[^\"]+\" date=\"[^\"]+\"\//<release version=\"$version\" date=\"$release_date\"\//" "$work/packages/$package/$id.metainfo.xml"
     fi
   fi
-  jq -e --arg prefix "$source_prefix" '[.modules[].sources[] | select(.url? | strings | startswith($prefix))] | select(length == 1) | .[0] | {version: (.url | capture("/v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)/").version), sha256}' "$manifest" > "$work/record.json"
+  jq -e --arg prefix "$source_prefix" '[.modules[].sources[] | select(.url? | strings | startswith($prefix))] | select(length == 1) | .[0] | {version: (.url | capture("/v(?<version>[0-9]+\\.[0-9]+(\\.[0-9]+)?)/").version), sha256}' "$manifest" > "$work/record.json"
   jq --arg package "$package" --slurpfile record "$work/record.json" '.[$package] = $record[0]' "$work/releases.json" > "$work/next.json"
   mv "$work/next.json" "$work/releases.json"
 done

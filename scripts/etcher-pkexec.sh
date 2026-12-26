@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Parse the one command produced by Etcher 2.1.7, without evaluating shell text.
+# Parse the one command produced by Etcher 2.1.12, without evaluating shell text.
 prefix='echo AUTHENTICATION SUCCEEDED && /app/etcher/resources/etcher-util '
 if [ "$#" -ne 4 ] || [ "$1" != '--disable-internal-agent' ] ||
   [ "$2" != '/bin/bash' ] || [ "$3" != '-c' ] || [[ "$4" != "$prefix"* ]] || [[ "$4" == *$'\n'* ]]; then

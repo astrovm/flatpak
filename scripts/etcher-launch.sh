@@ -7,7 +7,11 @@ unset ELECTRON_RUN_AS_NODE APPIMAGE APPDIR ARGV0
 # desktop folders against the real home before moving HOME to private storage.
 export OWD=${OWD:-$HOME}
 mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
-mkdir -p "$XDG_CONFIG_HOME/balenaEtcher" "$XDG_CONFIG_HOME/gtk-3.0"
+# Etcher was called balenaEtcher before 2.1.12, and names its settings folder after itself.
+if [ -d "$XDG_CONFIG_HOME/balenaEtcher" ] && [ ! -e "$XDG_CONFIG_HOME/Etcher" ]; then
+  mv -- "$XDG_CONFIG_HOME/balenaEtcher" "$XDG_CONFIG_HOME/Etcher"
+fi
+mkdir -p "$XDG_CONFIG_HOME/Etcher" "$XDG_CONFIG_HOME/gtk-3.0"
 writer_directory=$(mktemp -d "$XDG_CACHE_HOME/etcher-writer.XXXXXX")
 trap 'rm -rf -- "$writer_directory"' EXIT
 # xdg-user-dir has an unquoted config-path check; use a space-free private path.
@@ -38,4 +42,4 @@ chmod 700 "$writer_directory/etcher-util" "$writer_directory/writer"
 export ETCHER_HOST_WRITER=$writer_directory/writer
 # The host writer needs real paths, not document-portal FUSE paths. Use
 # Electron's native chooser for the home/media paths this package can read.
-zypak-wrapper /app/etcher/balena-etcher --ozone-platform-hint=auto --xdg-portal-required-version=999 "$@"
+zypak-wrapper /app/etcher/etcher --ozone-platform-hint=auto --xdg-portal-required-version=999 "$@"

@@ -3,7 +3,7 @@
     "package": "etcher",
     "id": "io.github.astrovm.Etcher",
     "upstream": "balena-io/etcher",
-    "asset_prefix": "balenaEtcher-linux-x64-",
+    "asset_prefix": "Etcher-linux-x64-",
     "asset_suffix": ".zip",
     "architectures": [
       "x86_64"

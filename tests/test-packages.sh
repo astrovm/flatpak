@@ -62,12 +62,14 @@ test "$(xdg-user-dir DOCUMENTS)" = "$ORIGINAL_HOME/Documents"
 test "$(xdg-user-dir DOWNLOAD)" = "$ORIGINAL_HOME/Downloads"
 test "$XDG_CONFIG_HOME" != "$ORIGINAL_CONFIG_HOME"
 printf '%s\n' "$XDG_CONFIG_HOME" > "$CONFIG_CAPTURE"
-test -L "$XDG_CONFIG_HOME/balenaEtcher"
-test "$(cat "$XDG_CONFIG_HOME/balenaEtcher/config.json")" = 'saved settings'
-printf 'updated settings\n' > "$XDG_CONFIG_HOME/balenaEtcher/config.json"
+test -L "$XDG_CONFIG_HOME/Etcher"
+test ! -e "$XDG_CONFIG_HOME/balenaEtcher"
+test "$(cat "$XDG_CONFIG_HOME/Etcher/config.json")" = 'saved settings'
+printf 'updated settings\n' > "$XDG_CONFIG_HOME/Etcher/config.json"
 test -x "$ETCHER_HOST_WRITER"
 test -x "$(dirname -- "$ETCHER_HOST_WRITER")/etcher-util"
 printf '%s\n' "$@" > "$CALLS"
+test "$1" = /app/etcher/etcher
 test "${3:-}" = --xdg-portal-required-version=999
 exit "${MOCK_STATUS:-0}"
 MOCK
@@ -98,8 +100,8 @@ assert_clean()
 ELECTRON_RUN_AS_NODE=1 APPIMAGE=/another-app APPDIR=/another-dir ARGV0=/another-app bash "$root/scripts/etcher-launch.sh" 'image with spaces.img'
 grep -Fxq 'image with spaces.img' "$CALLS"
 assert_clean
-grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
-printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
+grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
+printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
 expect_failure env MOCK_STATUS=1 bash "$root/scripts/etcher-launch.sh"
 assert_clean
 bash "$root/scripts/ventoy-launch.sh" 'argument with spaces'
