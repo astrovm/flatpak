@@ -1,18 +1,18 @@
 # Third-party apps
 
 Unofficial Flatpak packages maintained by astrovm. The application binaries and
-icons come from [balenaEtcher](https://github.com/balena-io/etcher/releases/tag/v2.1.7)
-and [Ventoy](https://github.com/ventoy/Ventoy/releases/tag/v1.1.17).
+icons come from [balenaEtcher](https://github.com/balena-io/etcher/releases/tag/v2.1.12)
+and [Ventoy](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19).
 The Android tools are described below.
 These recipes package upstream release binaries; they do not compile the apps
 from source. Downloads have pinned SHA-256 checksums.
 
 | App | Version | Architectures | App ID |
 | --- | --- | --- | --- |
-| balenaEtcher | 2.1.7 | x86_64 | `io.github.astrovm.Etcher` |
-| Ventoy | 1.1.17 | x86_64, aarch64 | `io.github.astrovm.Ventoy` |
+| balenaEtcher | 2.1.12 | x86_64 | `io.github.astrovm.Etcher` |
+| Ventoy | 1.1.19 | x86_64, aarch64 | `io.github.astrovm.Ventoy` |
 | QtScrcpy | 4.2.1 | x86_64 | `io.github.astrovm.QtScrcpy` |
-| UAD-ng | 1.2.0 | x86_64 | `io.github.astrovm.UADng` |
+| UAD-ng | 1.3.1 | x86_64 | `io.github.astrovm.UADng` |
 
 ## Build locally
 
@@ -28,11 +28,11 @@ Build one package on the matching native architecture:
 ```sh
 flatpak-builder --user --install-deps-from=flathub --assumeyes --jobs=2 \
   --repo=build-repo build-etcher packages/etcher/io.github.astrovm.Etcher.json
-flatpak build-bundle build-repo Etcher-v2.1.7-x86_64.flatpak io.github.astrovm.Etcher master
+flatpak build-bundle build-repo Etcher-v2.1.12-x86_64.flatpak io.github.astrovm.Etcher master
 
 flatpak-builder --user --install-deps-from=flathub --assumeyes --jobs=2 \
   --repo=build-repo build-ventoy packages/ventoy/io.github.astrovm.Ventoy.json
-flatpak build-bundle build-repo Ventoy-v1.1.17-x86_64.flatpak io.github.astrovm.Ventoy master
+flatpak build-bundle build-repo Ventoy-v1.1.19-x86_64.flatpak io.github.astrovm.Ventoy master
 ```
 
 For ARM64 Ventoy, use an aarch64 machine and change the bundle's architecture
@@ -42,7 +42,7 @@ Install the GNOME 50 platform before installing a local unsigned bundle:
 
 ```sh
 flatpak install --user flathub org.gnome.Platform//50
-flatpak install --user ./Etcher-v2.1.7-x86_64.flatpak
+flatpak install --user ./Etcher-v2.1.12-x86_64.flatpak
 flatpak run io.github.astrovm.Etcher
 ```
 
@@ -58,11 +58,11 @@ libraries, plugins, keymaps and scrcpy server are retained. The release lacks
 its Qt Wayland client library, so this package uses X11 or XWayland. The launcher
 keeps Flatpak’s graphics-driver library path available for screen rendering. The old bundled ADB
 is replaced with ADB 37.0.1 from the official
-[scrcpy 5.0.1 Linux release](https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1).
+[scrcpy 5.2 Linux release](https://github.com/Genymobile/scrcpy/releases/tag/v5.2).
 Both Android apps use this dependency. Its archive and the ADB Apache notice are
 included in the recipe; automatic dependency updates rebuild both Android apps.
 
-[UAD-ng 1.2.0](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/releases/tag/v1.2.0)
+[UAD-ng 1.3.1](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/releases/tag/v1.3.1)
 uses the official `noselfupdate` binary. Flatpak owns application updates.
 Upstream package-description downloads remain enabled. Settings and caches use
 Flatpak's private XDG directories. Selection exports and CSV backups are saved

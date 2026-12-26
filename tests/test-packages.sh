@@ -62,12 +62,14 @@ test "$(xdg-user-dir DOCUMENTS)" = "$ORIGINAL_HOME/Documents"
 test "$(xdg-user-dir DOWNLOAD)" = "$ORIGINAL_HOME/Downloads"
 test "$XDG_CONFIG_HOME" != "$ORIGINAL_CONFIG_HOME"
 printf '%s\n' "$XDG_CONFIG_HOME" > "$CONFIG_CAPTURE"
-test -L "$XDG_CONFIG_HOME/balenaEtcher"
-test "$(cat "$XDG_CONFIG_HOME/balenaEtcher/config.json")" = 'saved settings'
-printf 'updated settings\n' > "$XDG_CONFIG_HOME/balenaEtcher/config.json"
+test -L "$XDG_CONFIG_HOME/Etcher"
+test -n "${MOCK_OLD_SETTINGS:-}" || test ! -e "$XDG_CONFIG_HOME/balenaEtcher"
+test -n "${MOCK_FIRST_START:-}" || test "$(cat "$XDG_CONFIG_HOME/Etcher/config.json")" = 'saved settings'
+printf 'updated settings\n' > "$XDG_CONFIG_HOME/Etcher/config.json"
 test -x "$ETCHER_HOST_WRITER"
 test -x "$(dirname -- "$ETCHER_HOST_WRITER")/etcher-util"
 printf '%s\n' "$@" > "$CALLS"
+test "$1" = /app/etcher/etcher
 test "${3:-}" = --xdg-portal-required-version=999
 exit "${MOCK_STATUS:-0}"
 MOCK
@@ -98,10 +100,33 @@ assert_clean()
 ELECTRON_RUN_AS_NODE=1 APPIMAGE=/another-app APPDIR=/another-dir ARGV0=/another-app bash "$root/scripts/etcher-launch.sh" 'image with spaces.img'
 grep -Fxq 'image with spaces.img' "$CALLS"
 assert_clean
-grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
-printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
+grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
+printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
 expect_failure env MOCK_STATUS=1 bash "$root/scripts/etcher-launch.sh"
 assert_clean
+# Settings with the new name are never replaced, and a second Etcher that moves them first is fine.
+mkdir "$ORIGINAL_CONFIG_HOME/balenaEtcher"
+printf 'old settings\n' > "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
+printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
+MOCK_OLD_SETTINGS=yes bash "$root/scripts/etcher-launch.sh" 'both folders.img' 2> "$work/output"
+test ! -s "$work/output"
+grep -Fxq 'both folders.img' "$CALLS"
+grep -Fxq 'old settings' "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
+cat > "$work/bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+if [[ " $* " == *"/balenaEtcher "* ]]; then /bin/mv "$@"; fi
+exec /bin/mv "$@"
+MOCK
+chmod +x "$work/bin/mv"
+rm -r "$ORIGINAL_CONFIG_HOME/Etcher"
+printf 'saved settings\n' > "$ORIGINAL_CONFIG_HOME/balenaEtcher/config.json"
+bash "$root/scripts/etcher-launch.sh" 'two at once.img' 2>/dev/null
+grep -Fxq 'two at once.img' "$CALLS"
+grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
+rm "$work/bin/mv"
+rm -r "$ORIGINAL_CONFIG_HOME/Etcher"
+MOCK_FIRST_START=yes bash "$root/scripts/etcher-launch.sh" 'first start.img'
+grep -Fxq 'first start.img' "$CALLS"
 bash "$root/scripts/ventoy-launch.sh" 'argument with spaces'
 grep -Fxq 'argument with spaces' "$CALLS"
 grep -Fxq -- '--gtk3' "$CALLS"

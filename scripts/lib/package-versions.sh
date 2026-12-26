@@ -3,7 +3,7 @@
 assert_package_version()
 {
   local package=$1 old_version=$2 version=$3
-  if [[ ! "$old_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  if [[ ! "$old_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
     echo "Invalid $package release version" >&2
     return 1
   fi
