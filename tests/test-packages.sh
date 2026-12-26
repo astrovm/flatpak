@@ -64,7 +64,7 @@ test "$XDG_CONFIG_HOME" != "$ORIGINAL_CONFIG_HOME"
 printf '%s\n' "$XDG_CONFIG_HOME" > "$CONFIG_CAPTURE"
 test -L "$XDG_CONFIG_HOME/Etcher"
 test -n "${MOCK_OLD_SETTINGS:-}" || test ! -e "$XDG_CONFIG_HOME/balenaEtcher"
-test "$(cat "$XDG_CONFIG_HOME/Etcher/config.json")" = 'saved settings'
+test -n "${MOCK_FIRST_START:-}" || test "$(cat "$XDG_CONFIG_HOME/Etcher/config.json")" = 'saved settings'
 printf 'updated settings\n' > "$XDG_CONFIG_HOME/Etcher/config.json"
 test -x "$ETCHER_HOST_WRITER"
 test -x "$(dirname -- "$ETCHER_HOST_WRITER")/etcher-util"
@@ -124,6 +124,9 @@ bash "$root/scripts/etcher-launch.sh" 'two at once.img' 2>/dev/null
 grep -Fxq 'two at once.img' "$CALLS"
 grep -Fxq 'updated settings' "$ORIGINAL_CONFIG_HOME/Etcher/config.json"
 rm "$work/bin/mv"
+rm -r "$ORIGINAL_CONFIG_HOME/Etcher"
+MOCK_FIRST_START=yes bash "$root/scripts/etcher-launch.sh" 'first start.img'
+grep -Fxq 'first start.img' "$CALLS"
 bash "$root/scripts/ventoy-launch.sh" 'argument with spaces'
 grep -Fxq 'argument with spaces' "$CALLS"
 grep -Fxq -- '--gtk3' "$CALLS"
