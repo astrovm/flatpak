@@ -1,0 +1,26 @@
+{
+  "etcher": {
+    "version": "2.1.12",
+    "sha256": "6062c6e50e7716d602506fa0568557e2c66d97f839a0f0c80b7b1dc4891ad7db",
+    "recipe_sha256": "26bfc09da1496a9aab0de2ae1787edc1e4b651a6ad0525796c01bb4cdb4881ed"
+  },
+  "ventoy": {
+    "version": "1.1.19",
+    "sha256": "7eaa775fc5ecaef75ee81b5f0e98c976560db8e1d4032190ea8d70144da1e4a9",
+    "recipe_sha256": "e3c50db4ec23baf625654bce4d15f694b37f45f5fc6a35aa176cb2add8805fab"
+  },
+  "qtscrcpy": {
+    "version": "4.2.1",
+    "sha256": "bf2241273e41fae7532a7b046cbace936369f3bffc7fedbd7344bdc2fcebe485",
+    "recipe_sha256": "d485735f8543af3e800e36145de827c05fec8fcb26dceade895e09e35410a9a6"
+  },
+  "uadng": {
+    "version": "1.3.1",
+    "sha256": "f4dd84f4bbce870e3be9a6803b8406a3685b0b7c17003de7c2ff885b610404cc",
+    "recipe_sha256": "fea0addb12b16209e091d7467325b202fa7337895196817ed2b30499bc3f6631"
+  },
+  "adb": {
+    "version": "5.2",
+    "sha256": "b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d"
+  }
+}
