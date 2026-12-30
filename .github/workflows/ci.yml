@@ -40,6 +40,7 @@ jobs:
           tests/test-etcher-lsblk.sh
           tests/test-package-layouts.sh
           tests/test-package-updates.sh
+          tests/test-needs-packages.sh
 
       - name: Validate package metadata
         run: |
@@ -72,18 +73,55 @@ jobs:
         run: |
           "$RUNNER_TEMP/actionlint" -color
 
+  changes:
+    name: Look at the changed files
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.files.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge commit and its first parent, the base branch.
+          fetch-depth: 2
+
+      - name: Can they change a third-party app?
+        id: files
+        # Named, bash also fails when git does.
+        shell: bash
+        run: |
+          packages=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD | scripts/needs-packages.sh)
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
+
+  packages:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    uses: ./.github/workflows/build-packages.yml
+    with:
+      # All of them: the change can be in how they are built, which their recipes do not show.
+      rebuild: true
+
   required-ci:
     name: CI / Required
     # Always report a result, including when a prerequisite failed or was skipped.
     if: ${{ always() && github.event_name == 'pull_request' }}
     needs:
       - validate
+      - changes
+      - packages
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require every PR validation job to pass
         # A job that found no runner is "abandoned", which is neither a failure nor cancelled.
+        # The builds are only skipped when the change cannot reach an app.
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        run: jq --exit-status 'length > 0 and all(. == "success")' <<< "$RESULTS"
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq --exit-status '
+            (.changes.outputs.packages == "false") as $without_packages
+            | length > 0 and all(to_entries[];
+                .value.result == "success"
+                or ($without_packages and .key == "packages" and .value.result == "skipped"))
+          ' <<< "$NEEDS"
