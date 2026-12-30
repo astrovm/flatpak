@@ -96,7 +96,7 @@ jobs:
           VERSION: ${{ matrix.version }}
           ARCH: ${{ matrix.arch }}
         run: |
-          flatpak-builder --user --install-deps-from=flathub --assumeyes \
+          flatpak-builder --not-an-option --user --install-deps-from=flathub --assumeyes \
             --jobs=2 --repo=build-repo build "packages/$PACKAGE/$APP_ID.json"
           if [ "$PACKAGE" = etcher ]; then
             node tests/test-built-etcher.mjs build "packages/$PACKAGE/$APP_ID.json"
