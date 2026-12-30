@@ -144,15 +144,15 @@ provide libraries to processes that run on the host.
 ## CI and publication
 
 **CI** builds all packages on their native architecture for each pull request that can
-change one of them. It can only be merged when the builds pass. The built Etcher helper is also tested with synthetic raw and gzip
-images, truncated gzip data, and a missing file, without opening block devices.
+change one of them. It can only be merged when the builds pass. The built Etcher
+helper is also tested with synthetic raw and gzip images, truncated gzip data, and a missing file, without opening block devices.
 The Android builds also check bundled ADB and binary/plugin dependencies inside
 the Flatpak runtime. Local Cua checks cover emulator mirroring/control and UAD-ng
 package discovery, denied removal, disable/enable and writable storage.
 Download the `.flatpak` artifacts and `SHA256SUMS` to test locally.
 PR builds never use signing secrets or publish the repository.
 
-After merge, updates are automatic. The workflow checks GitHub's latest stable
+After merge, updates are automatic. **Build third-party apps** checks GitHub's latest stable
 releases for all four apps and the shared ADB dependency every day at **09:43 UTC (06:43 Argentina)**.
 GitHub may delay scheduled jobs. Relevant changes pushed to `main`, including
 the initial merge, also build and publish automatically.
