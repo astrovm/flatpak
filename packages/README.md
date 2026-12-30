@@ -143,8 +143,8 @@ provide libraries to processes that run on the host.
 
 ## CI and publication
 
-**Build third-party apps** builds changed packages on its native architecture for relevant
-pull requests. The built Etcher helper is also tested with synthetic raw and gzip
+**CI** builds changed packages on their native architecture for relevant pull requests,
+which can only be merged when the builds pass. The built Etcher helper is also tested with synthetic raw and gzip
 images, truncated gzip data, and a missing file, without opening block devices.
 The Android builds also check bundled ADB and binary/plugin dependencies inside
 the Flatpak runtime. Local Cua checks cover emulator mirroring/control and UAD-ng
