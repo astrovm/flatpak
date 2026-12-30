@@ -90,13 +90,16 @@ jobs:
         # Named, bash also fails when git does.
         shell: bash
         run: |
-          packages=$(git diff --name-only --no-renames HEAD^1 HEAD | scripts/needs-packages.sh)
+          packages=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD | scripts/needs-packages.sh)
           echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
 
   packages:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     uses: ./.github/workflows/build-packages.yml
+    with:
+      # All of them: the change can be in how they are built, which their recipes do not show.
+      rebuild: true
 
   required-ci:
     name: CI / Required

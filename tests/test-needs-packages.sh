@@ -16,14 +16,21 @@ expect()
   fi
 }
 
+# The tracked files, with accents as they are.
+files()
+{
+  git -c core.quotePath=false ls-files -- "$@"
+}
+
 # Every file either can change an app or is listed here as one that cannot.
-ignored=(README.md LICENSE .gitignore apps.json .github/renovate.json .github/actionlint.yaml
+ignored=(README.md packages/README.md LICENSE .gitignore apps.json
+  .github/renovate.json .github/actionlint.yaml
   .github/workflows/cloudflare-cache.yml .github/workflows/health.yml
   .github/workflows/publish.yml .github/workflows/site.yml scripts/check-live.sh
   scripts/publish.sh scripts/refresh-site.sh scripts/render-site.sh scripts/resolve-request.sh
   scripts/verify-repository.sh scripts/lib/publish-common.sh tests/test-publishing.sh
   tests/test-scripts.sh)
-while IFS= read -r file; do ignored+=("$file"); done < <(git ls-files -- assets static templates)
+while IFS= read -r file; do ignored+=("$file"); done < <(files assets static templates)
 for file in "${ignored[@]}"; do
   if [ ! -f "$file" ]; then
     echo "$file is gone, so remove it from needs-packages.sh" >&2
@@ -34,7 +41,7 @@ done
 expect false "${ignored[@]}"
 while IFS= read -r file; do
   [[ " ${ignored[*]} " == *" $file "* ]] || expect true "$file"
-done < <(git ls-files)
+done < <(files)
 
 # What the recipes install, and what builds them.
 while IFS= read -r file; do
