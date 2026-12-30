@@ -14,23 +14,7 @@ on:
       - scripts/update-packages.sh
       - scripts/lib/package-versions.sh
       - .github/workflows/packages.yml
-  pull_request:
-    paths:
-      - packages/**
-      - scripts/etcher-*.sh
-      - scripts/ventoy-launch.sh
-      - scripts/qtscrcpy-launch.sh
-      - scripts/uadng-launch.sh
-      - scripts/update-packages.sh
-      - scripts/lib/package-versions.sh
-      - tests/test-package-updates.sh
-      - tests/test-android-tools.sh
-      - tests/test-built-android-tools.py
-      - tests/test-built-etcher.mjs
-      - tests/test-etcher-lsblk.sh
-      - tests/test-package-layouts.sh
-      - tests/fixtures/**
-      - .github/workflows/packages.yml
+      - .github/workflows/build-packages.yml
   workflow_dispatch:
     inputs:
       publish:
@@ -50,98 +34,15 @@ permissions:
   contents: read
 
 jobs:
-  prepare:
-    runs-on: ubuntu-26.04
-    outputs:
-      matrix: ${{ steps.releases.outputs.matrix }}
-      build: ${{ steps.releases.outputs.changed }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Resolve release recipes
-        id: releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REBUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild }}
-          RESOLVE_LATEST: ${{ github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.update) }}
-        run: |
-          mode=pinned
-          if [ "$RESOLVE_LATEST" = true ]; then mode=latest; fi
-          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
-            git fetch origin gh-pages:refs/remotes/origin/gh-pages
-            if git cat-file -e origin/gh-pages:usb-tools/packages/releases.json 2>/dev/null; then
-              git show origin/gh-pages:usb-tools/packages/releases.json > "$RUNNER_TEMP/previous-releases.json"
-              mkdir -p "$RUNNER_TEMP/previous-recipes"
-              git archive origin/gh-pages usb-tools | tar -x --strip-components=1 -C "$RUNNER_TEMP/previous-recipes"
-            fi
-          fi
-          scripts/update-packages.sh . "$mode" "$GITHUB_OUTPUT" "$RUNNER_TEMP/previous-releases.json" "$RUNNER_TEMP/previous-recipes" "$REBUILD"
-      - name: Validate generated recipes and bridges
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jq kcov shellcheck tidy appstream desktop-file-utils
-          find scripts tests -type f -name '*.sh' -print0 | xargs -0 bash -n
-          find scripts tests -type f -name '*.sh' -print0 | xargs -0 shellcheck
-          tests/coverage.sh
-          for metadata in packages/*/*.metainfo.xml; do appstreamcli validate --no-net "$metadata"; done
-          desktop-file-validate packages/*/*.desktop
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: third-party-recipes
-          path: |
-            packages/
-            scripts/
-          if-no-files-found: error
-          retention-days: 14
-
-  build:
-    needs: prepare
-    if: needs.prepare.outputs.build == 'true'
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: third-party-recipes
-          path: .
-      - name: Restore launcher permissions
-        run: chmod +x scripts/*.sh scripts/lib/*.sh
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          # flatpak-builder needs bsdunzip for .zip files, but only recommends its package.
-          sudo apt-get install -y flatpak flatpak-builder git-lfs libarchive-tools
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      - name: Build package
-        env:
-          PACKAGE: ${{ matrix.package }}
-          APP_ID: ${{ matrix.id }}
-          VERSION: ${{ matrix.version }}
-          ARCH: ${{ matrix.arch }}
-        run: |
-          flatpak-builder --user --install-deps-from=flathub --assumeyes \
-            --jobs=2 --repo=build-repo build "packages/$PACKAGE/$APP_ID.json"
-          if [ "$PACKAGE" = etcher ]; then
-            node tests/test-built-etcher.mjs build "packages/$PACKAGE/$APP_ID.json"
-          fi
-          if [[ "$PACKAGE" = qtscrcpy || "$PACKAGE" = uadng ]]; then
-            python3 tests/test-built-android-tools.py build "packages/$PACKAGE/$APP_ID.json"
-          fi
-          mkdir bundles
-          flatpak build-bundle build-repo "bundles/$APP_ID-v$VERSION-$ARCH.flatpak" "$APP_ID" master
-          (cd bundles && sha256sum ./*.flatpak > SHA256SUMS)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.package }}-${{ matrix.arch }}
-          path: bundles/
-          if-no-files-found: error
-          retention-days: 14
+  packages:
+    uses: ./.github/workflows/build-packages.yml
+    with:
+      latest: ${{ github.event_name != 'workflow_dispatch' || inputs.update }}
+      rebuild: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild }}
 
   publish:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
-    needs: [prepare, build]
+    if: needs.packages.outputs.build == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    needs: packages
     runs-on: ubuntu-26.04
     environment: flatpak-signing
     permissions:
@@ -176,7 +77,7 @@ jobs:
       - name: Sign, import and verify packages
         env:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
-          BUILD_MATRIX: ${{ needs.prepare.outputs.matrix }}
+          BUILD_MATRIX: ${{ needs.packages.outputs.matrix }}
           FLATPAK_GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
         run: |
           set -euo pipefail

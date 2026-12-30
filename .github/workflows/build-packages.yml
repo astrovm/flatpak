@@ -1,0 +1,115 @@
+name: Build packages
+
+# Builds the third-party apps that differ from the published ones. The checks of a pull request
+# and the workflow that publishes them share it.
+on:
+  workflow_call:
+    inputs:
+      latest:
+        description: Resolve the latest stable upstream releases before building
+        type: boolean
+        default: false
+      rebuild:
+        description: Rebuild unchanged packages too
+        type: boolean
+        default: false
+    outputs:
+      build:
+        description: Whether an app was built
+        value: ${{ jobs.prepare.outputs.build }}
+      matrix:
+        description: The apps that were built
+        value: ${{ jobs.prepare.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-26.04
+    outputs:
+      matrix: ${{ steps.releases.outputs.matrix }}
+      build: ${{ steps.releases.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve release recipes
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
+          RESOLVE_LATEST: ${{ inputs.latest }}
+        run: |
+          mode=pinned
+          if [ "$RESOLVE_LATEST" = true ]; then mode=latest; fi
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch origin gh-pages:refs/remotes/origin/gh-pages
+            if git cat-file -e origin/gh-pages:usb-tools/packages/releases.json 2>/dev/null; then
+              git show origin/gh-pages:usb-tools/packages/releases.json > "$RUNNER_TEMP/previous-releases.json"
+              mkdir -p "$RUNNER_TEMP/previous-recipes"
+              git archive origin/gh-pages usb-tools | tar -x --strip-components=1 -C "$RUNNER_TEMP/previous-recipes"
+            fi
+          fi
+          scripts/update-packages.sh . "$mode" "$GITHUB_OUTPUT" "$RUNNER_TEMP/previous-releases.json" "$RUNNER_TEMP/previous-recipes" "$REBUILD"
+      - name: Validate generated recipes and bridges
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq kcov shellcheck tidy appstream desktop-file-utils
+          find scripts tests -type f -name '*.sh' -print0 | xargs -0 bash -n
+          find scripts tests -type f -name '*.sh' -print0 | xargs -0 shellcheck
+          tests/coverage.sh
+          for metadata in packages/*/*.metainfo.xml; do appstreamcli validate --no-net "$metadata"; done
+          desktop-file-validate packages/*/*.desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-recipes
+          path: |
+            packages/
+            scripts/
+          if-no-files-found: error
+          retention-days: 14
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-recipes
+          path: .
+      - name: Restore launcher permissions
+        run: chmod +x scripts/*.sh scripts/lib/*.sh
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          # flatpak-builder needs bsdunzip for .zip files, but only recommends its package.
+          sudo apt-get install -y flatpak flatpak-builder git-lfs libarchive-tools
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build package
+        env:
+          PACKAGE: ${{ matrix.package }}
+          APP_ID: ${{ matrix.id }}
+          VERSION: ${{ matrix.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --assumeyes \
+            --jobs=2 --repo=build-repo build "packages/$PACKAGE/$APP_ID.json"
+          if [ "$PACKAGE" = etcher ]; then
+            node tests/test-built-etcher.mjs build "packages/$PACKAGE/$APP_ID.json"
+          fi
+          if [[ "$PACKAGE" = qtscrcpy || "$PACKAGE" = uadng ]]; then
+            python3 tests/test-built-android-tools.py build "packages/$PACKAGE/$APP_ID.json"
+          fi
+          mkdir bundles
+          flatpak build-bundle build-repo "bundles/$APP_ID-v$VERSION-$ARCH.flatpak" "$APP_ID" master
+          (cd bundles && sha256sum ./*.flatpak > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.package }}-${{ matrix.arch }}
+          path: bundles/
+          if-no-files-found: error
+          retention-days: 14
